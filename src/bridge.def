@@ -1,0 +1,16 @@
+LIBRARY xinput1_3
+EXPORTS
+    XInputGetState=_XInputGetState@8 @2
+    XInputSetState=_XInputSetState@8 @3
+    XInputGetCapabilities=_XInputGetCapabilities@12 @4
+    XInputEnable=_XInputEnable@4 @5
+    XInputGetDSoundAudioDeviceGuids=_XInputGetDSoundAudioDeviceGuids@12 @6
+    XInputGetBatteryInformation=_XInputGetBatteryInformation@12 @7
+    XInputGetKeystroke=_XInputGetKeystroke@12 @8
+    MojaveSenseProfile @9
+    MojaveSenseExit @10
+    MojaveSenseEvent @11
+    MojaveSenseScene33 @12
+    MojaveSenseWeapon @13
+    MojaveSenseMotion @14
+    XInputGetStateEx=_XInputGetStateEx@8 @100 NONAME

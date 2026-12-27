@@ -1,0 +1,305 @@
+{
+  "modName": "MojaveSense",
+  "displayName": "MojaveSense",
+  "description": "$Description",
+  "minMCMVersion": 1.0,
+  "minModVersion": 1.0,
+  "saveFile": "MojaveSense.ini",
+  "submenus": {
+    "0": {
+      "listTitle": "",
+      "pageTitle": "",
+      "columns": 1,
+      "enable": 1,
+      "active": 1,
+      "options": {
+        "1": {
+          "title": "",
+          "enable": 1,
+          "type": 0,
+          "filename": "Interface/MCMExtender/MojaveSense.dds",
+          "width": 700,
+          "height": 350,
+          "systemcolor": 1
+        }
+      }
+    },
+    "1": {
+      "listTitle": "$Vibration",
+      "pageTitle": "$Vibration",
+      "columns": 1,
+      "enable": 1,
+      "options": {
+        "1": {
+          "title": "$HapticLevel",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$HapticLevelHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:HapticLevel",
+              "default": 78
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "2": {
+          "title": "$ShotRumble",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$ShotRumbleHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:ShotRumble",
+              "default": 100
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "3": {
+          "title": "$DamageRumble",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$DamageRumbleHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:DamageRumble",
+              "default": 85
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "4": {
+          "title": "$WorldHaptics",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$WorldHapticsHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:WorldHaptics",
+              "default": 86
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "5": {
+          "title": "$SoundEffects",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$SoundEffectsHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:SoundEffects",
+              "default": 80
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "6": {
+          "title": "$SwimHaptics",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$SwimHapticsHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:SwimHaptics",
+              "default": 70
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "7": {
+          "title": "$Landing",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$LandingHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Landing",
+              "default": 60
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "8": {
+          "title": "$Heartbeat",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$HeartbeatHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Heartbeat",
+              "default": 45
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "9": {
+          "title": "$Geiger",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$GeigerHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Geiger",
+              "default": 35
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        }
+      }
+    },
+    "2": {
+      "listTitle": "$Triggers",
+      "pageTitle": "$Triggers",
+      "columns": 1,
+      "enable": 1,
+      "options": {
+        "1": {
+          "title": "$L2",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$L2Help",
+          "vars": [
+            {
+              "configINI": "MojaveSense:L2",
+              "default": 2
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 8
+          }
+        },
+        "2": {
+          "title": "$R2",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$R2Help",
+          "vars": [
+            {
+              "configINI": "MojaveSense:R2",
+              "default": 3
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 8
+          }
+        },
+        "3": {
+          "title": "$AutoR2Extra",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$AutoR2ExtraHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:AutoR2Extra",
+              "default": 2
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 4
+          }
+        },
+        "4": {
+          "title": "$TriggerKick",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$TriggerKickHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:TriggerKick",
+              "default": 6
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 8
+          }
+        },
+        "5": {
+          "title": "$MeleeTrigger",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$MeleeTriggerHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:MeleeTrigger",
+              "default": 1
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 8
+          }
+        }
+      }
+    }
+  }
+}
