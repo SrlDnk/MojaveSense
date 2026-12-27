@@ -121,7 +121,7 @@ def package(output, layouts):
     packages.append(fomod)
     sums = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n'
                    for p in sorted(packages))
-    (output / 'SHA256SUMS.txt').write_text(sums, encoding='ascii')
+    (output / 'SHA256SUMS.txt').write_text(sums, encoding='ascii', newline='\n')
     print(sums, end='')
 
 
