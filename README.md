@@ -4,7 +4,7 @@
 
 ![The Strip at night](docs/vegas.gif)
 
-A Fallout: New Vegas mod that puts the DualSense to work: stiff triggers, separate haptics in each grip, and PlayStation buttons instead of Xbox ones.
+This mod adds DualSense support to Fallout: New Vegas: adaptive triggers, separate haptics in each grip, and PlayStation buttons instead of Xbox ones.
 
 The haptics come from the game's own sounds. On first launch the mod goes through the sound files, including the ones from your mods, and turns them into vibration. That's why a shotgun doesn't feel like a laser, and a vault door doesn't feel like a grenade.
 
@@ -14,7 +14,7 @@ The haptics come from the game's own sounds. On first launch the mod goes throug
 - [xNVSE](https://github.com/xNVSE/NVSE/releases) 6.4 or newer
 - A DualSense and a USB cable
 
-The triggers work over Bluetooth too, but you get plain rumble instead of haptics. Use the cable for the full thing.
+Everything works over the cable. Over Bluetooth you keep the adaptive triggers, but the haptics drop to plain rumble, like on an Xbox pad.
 
 ## Installation
 
@@ -30,10 +30,9 @@ If you use Vanilla UI Plus or Clean Vanilla HUD, unpack the matching `Patch` on 
 
 If there is already an `xinput1_3.dll` from another mod next to the game, back it up. Only one can be active.
 
-## What you feel
+## Haptics
 
-- **Shooting.** Recoil depends on the weapon class, weight, damage and firing sound.
-- **Trigger.** Every gun has its own. A .22 pistol clicks lightly, a Magnum kicks your finger. You can feel the action cycle on lever guns and pump shotguns, and a Gauss rifle hums while you squeeze. With an empty magazine the trigger goes limp.
+- **Shooting.** Depends on the weapon class, weight, damage and firing sound.
 - **Reloading.** The magazine, bolt and lever follow the animation.
 - **Explosions, machinery, big doors.** The farther away, the weaker. A blast on your left hits your left hand.
 - **Swimming.** Water pushes on both palms with every stroke.
@@ -42,6 +41,16 @@ If there is already an `xinput1_3.dll` from another mod next to the game, back i
 - **Story moments.** Vault doors, the B-29 flyover, vertibirds, the REPCONN rockets, the Dead Money collar.
 
 Other people's gunfire, footsteps, music, radio and dialogue don't vibrate.
+
+## Adaptive triggers
+
+Every gun has its own trigger. Resistance and kick depend on damage, weight, rate of fire and magazine size.
+
+- **Pistols and revolvers.** A .22 clicks lightly, a Magnum kicks your finger.
+- **Automatic rifles, SMGs, machine guns.** The trigger pushes back in time with the burst.
+- **Lever guns and pump shotguns.** You can feel the action cycle after the shot.
+- **The Gauss rifle** hums while you squeeze.
+- **Empty magazine.** The trigger goes limp.
 
 ## Settings
 
@@ -58,16 +67,16 @@ Everything can be changed in game with [MCM Extender](https://www.nexusmods.com/
 | `Landing` | 0–100 | Falls |
 | `Heartbeat` | 0–100 | Heartbeat |
 | `Geiger` | 0–100 | Geiger counter |
-| `L2`, `R2` | 0–8 | Trigger stiffness |
-| `AutoR2Extra` | 0–4 | Extra R2 stiffness for automatics |
-| `TriggerKick` | 0–8 | How hard R2 kicks back |
-| `MeleeTrigger` | 0–8 | R2 stiffness with melee weapons |
+| `L2`, `R2` | 0–8 | Adaptive trigger resistance |
+| `AutoR2Extra` | 0–4 | Extra R2 resistance for automatics |
+| `TriggerKick` | 0–8 | How hard R2 kicks back on a shot |
+| `MeleeTrigger` | 0–8 | R2 resistance with melee weapons |
 
 Zero turns an effect off.
 
 ## Troubleshooting
 
-**The triggers work but the haptics are weak and all the same.** You're probably on Bluetooth, or the cable only charges. Also check that the DualSense isn't disabled in the Windows sound devices, since the haptics go through it. Its volume doesn't matter.
+**The adaptive triggers work but the haptics are weak and all the same.** You're probably on Bluetooth, or the cable only charges. Also check that the DualSense isn't disabled in the Windows sound devices, since the haptics go through it. Its volume doesn't matter.
 
 **Buttons press twice.** Turn off Steam Input for the game, or whatever other controller software is running.
 
