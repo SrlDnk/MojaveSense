@@ -200,6 +200,63 @@
             "valueMax": 100,
             "suffix": "%"
           }
+        },
+        "10": {
+          "title": "$Contact",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$ContactHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Contact",
+              "default": 75
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "11": {
+          "title": "$Reactions",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$ReactionsHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Reactions",
+              "default": 80
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
+        },
+        "12": {
+          "title": "$Interface",
+          "type": 2,
+          "enable": 1,
+          "mouse": "$InterfaceHelp",
+          "vars": [
+            {
+              "configINI": "MojaveSense:Interface",
+              "default": 70
+            }
+          ],
+          "scale": {
+            "valueDecimal": 0,
+            "valueIncrement": 1,
+            "valueMin": 0,
+            "valueMax": 100,
+            "suffix": "%"
+          }
         }
       }
     },

@@ -1,9 +1,9 @@
 #pragma once
 #include "field.h"
-#include "trigger.h"
+#include "moments.h"
 namespace ms {
 enum Event { Shot,Reload,Hit,Blast,Impact,Ricochet,Nearby,Thunder,Action,Count };
-struct Pulse {DWORD time=0;int level=0;int mode=0;};
+struct Pulse {DWORD time=0;int level=0;int mode=0;float side=0;};
 // The player's body. The bridge turns it into swimming, landing, heartbeat and Geiger pulses.
 struct Motion {
     int wet=0;
@@ -16,8 +16,14 @@ struct Mixer {
     Scene scene{};DWORD refreshed=0;
     WeaponTag tag{};Motion body{};
     DWORD kicked=0,beat=0;int gap=0;unsigned shots=0,kicks=0;bool dry=false;
+    Strike strikes[4]{};unsigned struck=0;DWORD parried=0;
     // Drop every effect, but remember which weapon is in hand.
-    void clear(){const WeaponTag held=tag;const unsigned n=shots;*this={};tag=held;shots=n;}
+    void clear(){const WeaponTag held=tag;const unsigned n=shots,k=struck;*this={};tag=held;shots=n;struck=k;}
+    void strike(int kind,int level,float side,DWORD now){
+        if(kind<0||kind>=Moments||level<=0)return;
+        strikes[struck&3]={struck+1,now,kind,clamp(level,1,100),side};++struck;
+        if(kind==Guard)parried=now;
+    }
     bool push(int kind,int level,int mode,DWORD now) {
         if(kind<0||kind>=Count||level<=0)return false;
         auto& old=p[kind];

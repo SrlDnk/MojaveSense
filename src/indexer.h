@@ -5,7 +5,7 @@
 namespace ms::bank {
 // A cache belongs to one game directory. A profile change reconciles its
 // contents with the next process's view of Data, including MO2 overrides.
-constexpr unsigned format=0x05010001, maxEntries=2*(cueCount+1)+cacheCapacity;
+constexpr unsigned format=0x05040001, maxEntries=2*(cueCount+1)+cacheCapacity;
 constexpr unsigned maxPayload=22u*1024*1024;
 struct Entry {unsigned folder=0;int slot=-1;unsigned twin=0;bool ogg=false;Key identity=0,content=0;Bytes data;};
 using Entries=std::map<unsigned,Entry>;
@@ -122,7 +122,7 @@ struct Builder {
                         }
                         if(s.slot<0){
                             ModWave wave{};
-                            if(!analyzeWave(raw.data(),unsigned(raw.size()),wave))throw 1;
+                            if(!analyzeWave(raw.data(),unsigned(raw.size()),wave,s.steady))throw 1;
                             e.data.assign(wave.frame,wave.frame+wave.length*bandSize);
                             e.data.insert(e.data.end(),wave.grain,wave.grain+wave.length*grainSize);
                         }else{

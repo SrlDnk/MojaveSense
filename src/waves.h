@@ -145,6 +145,7 @@ struct WaveBus {
     SceneSynth world{};BodySynth body{};Tone tone[2];
     struct Active {DWORD id=0;unsigned offset=0;bool live=false;};
     Active a[Count]{};ShotVoice guns[2];unsigned shot=0;
+    Hitting blows[4]{};unsigned struck=0,slot=0;
     float loGain=0,hiGain=0;unsigned phase=0;
     // 48 kHz FLOAT quad. The two speaker channels are always zero.
     bool render(float* dst,unsigned n,const HapticFrame& frame,const Settings& c,DWORD now){
@@ -176,6 +177,13 @@ struct WaveBus {
             }
             if(gain[k]>0)playing[count++]=k;
         }
+        // Age decides what is still fresh. An event that arrives together with the first frame counts.
+        for(const Strike& s:frame.mixer.strikes)if(s.id>struck&&now-s.time<160)
+            {
+                const float power=s.level*.01f,volume=s.kind==Click?.75f:s.kind==Round?c.sound*.01f:s.kind<=Ambush?c.contact*.01f:c.reaction*.01f;
+                blows[slot++&3]={true,s.kind,0,power,volume*(s.kind==Contact?.55f+.45f*power:power),s.side};
+            }
+        if(frame.mixer.struck>struck)struck=frame.mixer.struck;
         const float recoil=frame.mixer.p[Shot].level*c.recoil*.0001f;
         float master=c.rumble*c.hdLevel*.0001f;
         bool audible=false;
@@ -186,11 +194,17 @@ struct WaveBus {
             for(auto& gun:guns)if(gun.live){
                 float l=0,r=0;gun.sample(l,r);left+=l*recoil;right+=r*recoil;
             }
+            for(auto& b:blows)if(b.live){
+                float l=0,r=0;moment(b.kind,b.t,fminf(1,b.power),l,r);
+                left+=l*b.gain*(1-.75f*b.side);right+=r*b.gain*(1+.75f*b.side);
+                b.t+=1.f/48000;if(b.t>.62f)b.live=false;
+            }
             for(int idx=0;idx<count;idx++) {
                 int k=playing[idx];auto& v=a[k];float at=float(v.offset++)/48000/length[k];
                 int mode=frame.mixer.p[k].mode;
-                left+=voice(k,mode,false,at,v.id,pitch[k]*length[k])*gain[k];
-                right+=voice(k,mode,true,at,v.id,pitch[k]*length[k])*gain[k];
+                const float lean=frame.mixer.p[k].side;
+                left+=voice(k,mode,false,at,v.id,pitch[k]*length[k])*gain[k]*(1-.8f*lean);
+                right+=voice(k,mode,true,at,v.id,pitch[k]*length[k])*gain[k]*(1+.8f*lean);
             }
             loGain+=.006f*(frame.lo*(1.f/65535)-loGain);
             hiGain+=.006f*(frame.hi*(1.f/65535)-hiGain);

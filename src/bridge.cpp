@@ -63,7 +63,7 @@ unsigned __stdcall service(void*) {
         DWORD lastRead=ticks(),lastSend=0,lastCheck=lastRead-100;
         bool usable=false,focus=false,down=false,sent=false,failed=false;
         Response previous;
-        DWORD retryWrite=0;unsigned failedWrites=0,letGo=0;
+        DWORD retryWrite=0;unsigned failedWrites=0,letGo=0;bool wasCocked=false;
         for(;;) {
             int read=device.read(input,5);
             DWORD now=ticks();
@@ -97,6 +97,10 @@ unsigned __stdcall service(void*) {
             if(!live) mode=Relaxed;
             auto p=input.pad;
             Kick kick=live&&!snap.quiet?snap.mix.recoil(current,now,mode):Kick{};
+            // The hammer of an empty gun falls where the click of the lever is.
+            const bool cocked=input.pad.bRightTrigger>=128;
+            if(cocked&&!wasCocked&&live&&!snap.quiet&&snap.mix.dry&&!kick.phase){Lock g;data.mix.strike(Click,90,0,now);}
+            wasCocked=cocked;
             // Letting go ends the kick, so the next pull meets the trigger as it was.
             if(input.pad.bRightTrigger<36)letGo=snap.mix.shots;
             if(letGo==snap.mix.shots)kick={};
@@ -130,6 +134,10 @@ unsigned __stdcall service(void*) {
             // The finger leaves the kick zone while it is being pushed out.
             const Byte pull=kick.phase&&input.pad.bRightTrigger>=36?Byte(255):input.pad.bRightTrigger;
             Response next=effects(current,mode,pull,v.wLeftMotorSpeed,v.wRightMotorSpeed,kick,snap.mix.dry,snap.mix.tag);
+            // A parried blow lands on the arm that holds the block.
+            const DWORD parry=now-snap.mix.parried;
+            if(play&&current.kick&&current.left&&snap.mix.parried&&parry<150&&input.pad.bLeftTrigger>=36)
+                next.l=parry<92?zones(0,clamp(current.kick+1,1,8)):Effect{};
             if(pcm){next.pcm=true;next.large=next.small=0;}
             if(current.hd && !device.bt && !current.hdLevel)next.large=next.small=0;
             if(!sent || (!(previous==next) && now-lastSend>=4) || (live && now-lastSend>=700)) {
@@ -248,7 +256,8 @@ extern "C" void __cdecl MojaveSenseEvent(int kind,int level) {
 }
 extern "C" void __cdecl MojaveSenseWeapon(const WeaponTag* tag) {
     if(!tag)return;
-    Lock g;data.mix.tag=*tag;data.mix.dry=false;
+    Lock g;if(tag->form!=data.mix.tag.form)data.mix.dry=false;
+    data.mix.tag=*tag;
 }
 extern "C" void __cdecl MojaveSenseMotion(const Motion* next) {
     if(!next)return;
@@ -256,15 +265,22 @@ extern "C" void __cdecl MojaveSenseMotion(const Motion* next) {
     if(data.quiet||!data.connected||!data.front||!data.enabled){data.mix.body.wet=0;data.mix.body.updated=0;return;}
     data.mix.body=*next;data.mix.body.updated=ticks();
 }
-extern "C" void __cdecl MojaveSenseScene33(const Scene* next) {
+extern "C" void __cdecl MojaveSenseStrike(int kind,int level,int side) {
+    Lock g;
+    if(data.quiet||!data.connected||!data.front||!data.enabled)return;
+    const float lean=clamp(side,-100,100)*.01f;const DWORD now=ticks();
+    if(kind<0){if(data.mix.push(Hit,level,data.requested,now)){data.mix.p[Hit].side=lean;stats->damage++;}}
+    else data.mix.strike(kind,level,lean,now);
+}
+extern "C" void __cdecl MojaveSenseScene34(const Scene* next) {
     if(!next||next->count<0||next->count>sceneSlots)return;
     Lock g;
     Scene checked{};
     if(data.connected&&(data.front||data.quiet)&&data.enabled&&settings.useEffects&&settings.field){
         for(int i=0;i<next->count;i++){
             Track x=next->sources[i];
-            if(x.id<0||x.id>=cueCount||x.level<1||x.level>100||(data.quiet&&!scripted(x.id)))continue;
-            if(x.novel&&(data.quiet||!settings.autoSfx))continue;
+            if(x.id<0||x.id>=cueCount||x.level<1||x.level>100||(data.quiet&&!scripted(x.id)&&x.touch!=1&&x.touch!=2))continue;
+            if(x.novel&&!x.touch&&(data.quiet||!settings.autoSfx))continue;
             checked.add(x);
             bool fresh=true;
             for(int j=0;j<data.mix.scene.count;j++){

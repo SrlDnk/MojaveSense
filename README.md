@@ -20,11 +20,11 @@ Everything works over the cable. Over Bluetooth you keep the adaptive triggers, 
 
 Downloads are on the [releases page](https://github.com/SrlDnk/MojaveSense/releases/latest).
 
-**Mod Organizer 2.** Install `MojaveSense-1.0.0-FOMOD.zip`. It asks for a menu language and which HUD you use.
+**Mod Organizer 2.** Install `MojaveSense-1.1.0-FOMOD.zip`. It asks for a menu language and which HUD you use.
 
 MO2 can't put files next to the game executable on its own. Copy `xinput1_3.dll` and `MojaveSense.ini` from the `Root` folder of the archive to where `FalloutNV.exe` is. If you have [Root Builder](https://github.com/Kezyma/ModOrganizer-Plugins/blob/main/docs/rootbuilder.md), pick it in the installer and it does this for you.
 
-**Manual.** Unpack `MojaveSense-1.0.0-EN.zip` into the folder with `FalloutNV.exe` and let it merge `Data`.
+**Manual.** Unpack `MojaveSense-1.1.0-EN.zip` into the folder with `FalloutNV.exe` and let it merge `Data`.
 
 If you use Vanilla UI Plus or Clean Vanilla HUD, unpack the matching `Patch` on top, or the button icons will be off. The FOMOD already has both patches.
 
@@ -33,10 +33,14 @@ If there is already an `xinput1_3.dll` from another mod next to the game, back i
 ## Haptics
 
 - **Shooting.** Depends on the weapon class, weight, damage and firing sound.
-- **Reloading.** The magazine, bolt and lever follow the animation.
+- **Reloading.** The magazine, bolt and lever follow the animation. Guns loaded one round at a time give you every round.
+- **Jammed guns.** You feel your character smack or shake the gun. If an animation mod makes them blow through it, the haptics stream from the right hand to the left.
+- **Melee.** A knife, a sledgehammer and a block all feel different, and hitting metal isn't like hitting flesh.
 - **Explosions, machinery, big doors.** The farther away, the weaker. A blast on your left hits your left hand.
 - **Swimming.** Water pushes on both palms with every stroke.
-- **Damage.** A scratch and a heavy hit feel different. Below a quarter of your health there's a heartbeat in the grips.
+- **Damage.** You can tell which side you were hit from. A blast, a broken limb, a stagger and a knockdown don't feel like a bullet. Below a quarter of your health there's a heartbeat in the grips.
+- **Locks and terminals.** Turning the pick, tension, a broken pick, terminal lines, right and wrong passwords.
+- **V.A.T.S.** and **stimpaks.**
 - **Long falls**, and **radiation**, which clicks like a Geiger counter.
 - **Story moments.** Vault doors, the B-29 flyover, vertibirds, the REPCONN rockets, the Dead Money collar.
 
@@ -50,7 +54,7 @@ Every gun has its own trigger. Resistance and kick depend on damage, weight, rat
 - **Automatic rifles, SMGs, machine guns.** The trigger pushes back in time with the burst.
 - **Lever guns and pump shotguns.** You can feel the action cycle after the shot.
 - **The Gauss rifle** hums while you squeeze.
-- **Empty magazine.** The trigger goes limp.
+- **Empty magazine.** The trigger goes limp and the grips give a quiet click.
 
 ## Settings
 
@@ -67,6 +71,9 @@ Everything can be changed in game with [MCM Extender](https://www.nexusmods.com/
 | `Landing` | 0–100 | Falls |
 | `Heartbeat` | 0–100 | Heartbeat |
 | `Geiger` | 0–100 | Geiger counter |
+| `Contact` | 0–100 | Your melee hits and sneak attacks |
+| `Reactions` | 0–100 | Blocks, broken limbs, staggers, knockdowns, blasts |
+| `Interface` | 0–100 | Locks, terminals, V.A.T.S., stimpaks |
 | `L2`, `R2` | 0–8 | Adaptive trigger resistance |
 | `AutoR2Extra` | 0–4 | Extra R2 resistance for automatics |
 | `TriggerKick` | 0–8 | How hard R2 kicks back on a shot |

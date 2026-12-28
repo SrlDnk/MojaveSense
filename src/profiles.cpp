@@ -34,6 +34,7 @@ void (__cdecl *emit)(int,int)=nullptr;
 void (__cdecl *stream)(const Scene*)=nullptr;
 void (__cdecl *arm)(const WeaponTag*)=nullptr;
 void (__cdecl *move)(const Motion*)=nullptr;
+void (__cdecl *strike)(int,int,int)=nullptr;
 void (__cdecl *stop)()=nullptr;
 bool playing=false,attempted=false,audio=true,session=false,intro=false,muted=false;
 void* blocked=nullptr;
@@ -123,6 +124,20 @@ void handle(DWORD now,DWORD length){if(!handlingWeapon||int(now+length-handled)>
 bool handlingNow(DWORD now){if(handlingWeapon&&int(now-handled)>0)handlingWeapon=false;return handlingWeapon;}
 DWORD reloadStart=0;bool reloadPending=false;
 WeaponTag held{};
+// What the player caused, and until when a sound may be blamed on it.
+DWORD toolAt=0,roundAt=0;
+DWORD blowAt=0,parryAt=0,hurtAt=0,ambushAt=0;
+// The hit event may come before the engine has written the numbers down. They are read a frame later.
+struct Taken {const void* who=nullptr;const void* by=nullptr;bool incoming=false;} blowsTaken[4];
+int blowCount=0;
+// Hacking and terminal screens. The engine keeps one visibility byte per menu.
+bool terminalOpen(){
+    __try{
+        const auto shown=reinterpret_cast<const unsigned char*>(uintptr_t(GetModuleHandleW(nullptr))+0xDF308F);
+        return shown[1055]!=0||shown[1057]!=0;
+    }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+Busy busyNow(DWORD now){return {blowAt&&now-blowAt<850,parryAt&&now-parryAt<450,terminalOpen()};}
 unsigned loaded=0;bool dry=false;
 // A latched scene starts on a witnessed transition. Restoring a save establishes
 // the baseline, and a real audio source always takes precedence over our fallback.
@@ -164,7 +179,7 @@ struct StoryLimit {
 void clearState(){
     priorAmmo=priorAction=-1;hp=-1;session=false;current=Relaxed;weaponID=0;
     mover.stop();dynamicWeapon=false;emit(106,0);
-    handlingWeapon=reloadPending=dry=false;loaded=0;
+    handlingWeapon=reloadPending=dry=false;loaded=0;blowAt=parryAt=hurtAt=ambushAt=0;blowCount=0;
     emit(104,0);muted=true;send(Relaxed);
 }
 void* expr(const char* x){
@@ -354,16 +369,23 @@ int readWeapon(unsigned& id){
 void selectScene(SoundBatch& batch,bool accept,bool cinematic,DWORD now,Scene& scene){
     for(int k=0;k<batch.used;k++){
         auto& m=batch.items[k];
-        if(m.novel&&!m.own&&!m.heavy)m.allowed=modGuard.admit(m.key,now,m.level,accept&&autoModSounds);
+        if(m.novel&&!m.own&&!m.heavy&&!m.touch)m.allowed=modGuard.admit(m.key,now,m.level,accept&&autoModSounds);
     }
-    if(!accept&&!cinematic)return;
+    const bool paused=!accept&&!cinematic;
     for(int k=0;k<batch.used;k++){
         auto item=batch.items[k];
-        if(item.id<0||item.id>=cueCount||(!accept&&!scripted(item.id)))continue;
+        if(item.id<0||item.id>=cueCount||(!item.touch&&(paused||(!accept&&!scripted(item.id)))))continue;
+        if(item.touch){
+            // Lock picks, terminals and V.A.T.S. speak while the game itself is paused.
+            if(!accept&&item.what!=Touching::Ui&&item.what!=Touching::Self)continue;
+            // A jam is not a reload any more. Its first sound keeps the window open for the rest of it.
+            if(item.what==Touching::Tool||item.what==Touching::Air){handle(now,1500);reloadPending=false;toolAt=now;}
+            Track t{item.key,item.id,item.level,item.loop,item.path,item.novel,item.side};t.touch=int(item.what);scene.add(t);continue;
+        }
         if(item.own){
             if(!accept||!handlingNow(now))continue;
             scene.add({item.key,item.id,item.level,0,item.path,item.novel,0.f,true});
-            if(localVoice(item.id).frames||item.novel)reloadPending=false;
+            if(localVoice(item.id).frames||item.novel){reloadPending=false;toolAt=now;}
             continue;
         }
         // A march goes on for minutes, so the limits for incidental sounds do not apply.
@@ -380,6 +402,7 @@ void selectScene(SoundBatch& batch,bool accept,bool cinematic,DWORD now,Scene& s
         if(!repeats.admit(family,now,item.level))continue;
         scene.add({item.key,item.id,item.level,item.loop,item.path,false,item.side});
     }
+    if(paused)return;
     chapterEvents(scene,now);
 }
 // The camera is the listener. Trust its numbers only while they agree with the player's position.
@@ -412,15 +435,16 @@ Ear ears(){
 Tracker logged;
 void logSound(unsigned key,const char* path,unsigned flags,int level,float dist,float side,int decision){
     static const char* names[]={"play","actor","background","light","distant","secondary","unknown","blast"};
+    static const char* causes[]={"","menu","self","contact","parry","menu","tool","breath"};
     if(!journal||logged.seen(key))return;
-    note("sound %-10s level %3d dist %6.0f side %+.2f flags %05x %s",decision==100?"own":names[decision&7],level,dist,side,flags,path);
+    note("sound %-10s level %3d dist %6.0f side %+.2f flags %05x %s",decision>100?causes[decision-100]:decision==100?"own":names[decision&7],level,dist,side,flags,path);
 }
 void audioScan(bool accept,bool cinematic=false){
     if(!audio)return;
     const auto base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const auto view=reinterpret_cast<const AudioView*>(base+0xDF6EF0);
     SoundBatch batch;
-    bool valid=collect(view,&batch,autoModSounds,ears());
+    bool valid=collect(view,&batch,autoModSounds,ears(),busyNow(ticks()));
     if(!valid)batch.used=0;
     // The report that was really heard: silencers and mods change it, the record does not.
     if(accept&&batch.fire&&held.form&&batch.fire!=held.file){
@@ -434,7 +458,7 @@ void audioScan(bool accept,bool cinematic=false){
     for(int k=0;k<batch.used;k++){
         auto item=batch.items[k];
         bool selected=item.id>=0 && (accept || (cinematic && scripted(item.id)));
-        if(item.own||(item.id>=0 && isStroke(cues[item.id].family)))continue;
+        if(item.own||item.touch||(item.id>=0 && isStroke(cues[item.id].family)))continue;
         if(tracker.seen(item.key))continue;
         seen++;
         if(item.novel){
@@ -453,12 +477,95 @@ void audioScan(bool accept,bool cinematic=false){
     if(seen)emit(101,seen);
     if(ignored)emit(102,ignored);
 }
+int priorPose=-1;
+// Loss of balance is a state of the player's process, not a sound.
+int knocked(){
+    __try{
+        const unsigned char* player=nullptr;const unsigned char* process=nullptr;
+        memcpy(&player,reinterpret_cast<const void*>(uintptr_t(GetModuleHandleW(nullptr))+0xDDEA3C),4);
+        if(player)memcpy(&process,player+0x68,4);
+        return process?process[0x13c]:0;
+    }__except(EXCEPTION_EXECUTE_HANDLER){return 0;}
+}
+void reactions(DWORD now,int action){
+    const int down=knocked(),pose=down==1||down==2||down==3?2:action==10?1:0;
+    if(priorPose>=0&&pose>priorPose&&strike){strike(pose==2?Floored:Reel,pose==2?100:88,0);note(pose==2?"knocked down":"stagger");}
+    priorPose=pose;(void)now;
+}
+struct HitFacts {unsigned source=0,target=0,weapon=0,flags=0;float health=0,mass=0;int type=-1;float from[3]{};bool ok=false;};
+HitFacts readHit(const void* who,const void* by,bool incoming){
+    HitFacts h;
+    __try{
+        const unsigned char* player=nullptr;const unsigned char* process=nullptr;const unsigned char* hit=nullptr;
+        memcpy(&player,reinterpret_cast<const void*>(uintptr_t(GetModuleHandleW(nullptr))+0xDDEA3C),4);
+        if(!player||(incoming?who:by)!=player)return h;
+        memcpy(&process,player+0x68,4);if(!process)return h;
+        memcpy(&hit,process+(incoming?0x240:0x254),4);if(!hit)return h;
+        const void* source=nullptr;const void* target=nullptr;memcpy(&source,hit,4);memcpy(&target,hit+4,4);
+        // An explosion has no attacker of its own, so the player's wounds are taken from anybody.
+        if(target!=who||(!incoming&&source!=by))return h;
+        memcpy(&h.health,hit+0x14,4);memcpy(&h.flags,hit+0x58,4);
+        const unsigned char* gun=nullptr;memcpy(&gun,hit+0x30,4);
+        if(gun&&gun[4]==0x28){h.type=gun[0xf4];memcpy(&h.mass,gun+0x90,4);}
+        // A blast hurts from where it went off, a bullet from where it was fired.
+        const void* origin=source;if(h.flags&0x2000u)memcpy(&origin,hit+8,4);
+        if(!origin)origin=source?source:by;
+        if(origin&&origin!=who)memcpy(h.from,static_cast<const unsigned char*>(origin)+0x30,12);
+        h.ok=h.health>=0&&h.health<100000;
+    }__except(EXCEPTION_EXECUTE_HANDLER){h.ok=false;}
+    return h;
+}
+const void* playerRef(){
+    __try{const void* p=nullptr;memcpy(&p,reinterpret_cast<const void*>(uintptr_t(GetModuleHandleW(nullptr))+0xDDEA3C),4);return p;}
+    __except(EXCEPTION_EXECUTE_HANDLER){return nullptr;}
+}
+void hitEvent(DWORD now,const HitFacts& h,bool incoming,const Ear& ear){
+    if(!h.ok||!strike)return;
+    const bool blade=h.type>=0&&h.type<=2;
+    if(!incoming){
+        if(h.health<=0||(h.flags&0x2000u))return;
+        if((h.flags&0x400u)&&(!ambushAt||now-ambushAt>240)){ambushAt=now;strike(Ambush,100,0);note("sneak attack");}
+        if(blade||h.type<0){
+            const float power=h.type<0?.25f:fminf(1,.18f+log2f(1+fmaxf(0,h.mass))*.19f);
+            strike(Contact,clamp(int(100*power),18,100),0);blowAt=now;note("contact %.2f",power);
+        }
+        return;
+    }
+    float dist=-1,side=0;place(ear,h.from,dist,side);const int lean=int(side*100);
+    if((h.flags&1u)&&blade&&!(h.flags&0x2000u)){parryAt=now;strike(Guard,92,lean/2);note("parry side %d",lean);if(h.health<=0)return;}
+    if(h.health<=0)return;
+    hurtAt=now;
+    if(h.flags&0x2000u)strike(Scorched,clamp(int(h.health*1.6f)+45,50,100),lean);
+    else strike(-1,clamp(int(h.health*2)+18,20,100),lean);
+    if(h.flags&0x80u)strike(Broken,100,lean/2);
+    note("hurt %.1f side %d flags %x",h.health,lean,h.flags);
+}
+Ear ears();
+bool observing(){return playing&&!muted&&!intro;}
+void __cdecl onHit(void*,void* args){
+    if(!args||!observing())return;
+    void* const* a=static_cast<void* const*>(args);const void* me=playerRef();
+    if(!me||(a[0]!=me&&a[1]!=me))return;
+    if(blowCount<4)blowsTaken[blowCount++]={a[0],a[1],a[0]==me};
+}
+void settle(DWORD now){
+    if(!blowCount)return;
+    const Ear ear=ears();const int n=blowCount;blowCount=0;
+    for(int k=0;k<n;k++){const auto& b=blowsTaken[k];hitEvent(now,readHit(b.who,b.by,b.incoming),b.incoming,ear);}
+}
+struct Events {void* first[3];bool (*set)(const char*,void(__cdecl*)(void*,void*));bool (*drop)(const char*,void(__cdecl*)(void*,void*));};
+Events* events=nullptr;
+void subscribe(){
+    if(!events||!events->set||!events->drop)return;
+    events->drop("onhit",onHit);
+    note("hit event %d",events->set("onhit",onHit));
+}
 void onMessage(Message* m) {
     if(!m)return;
     switch(m->type) {
         case Exit:case QuitConsole:playing=false;stop();return;
         case MainMenu:case Preload:chapters={};storyLimit={};modGuard={};repeats={};tracker={};playing=false;clearState();return;
-        case Postload:case NewGame:chapters={};storyLimit={};modGuard={};repeats={};tracker={};intro=m->type==NewGame;playing=true;clearState();last=ticks()-80;return;
+        case Postload:case NewGame:chapters={};storyLimit={};modGuard={};repeats={};tracker={};intro=m->type==NewGame;playing=true;clearState();last=ticks()-80;subscribe();return;
         case Deferred:send(Relaxed);return;
         case Loop:break;
         default:return;
@@ -467,7 +574,7 @@ void onMessage(Message* m) {
     if(now-last<7)return;
     last=now;
     const bool first=!attempted;
-    if(first)init();
+    if(first){init();subscribe();}
     if(!playing && !first){
         if(now-lastAudio>200){audioScan(false);lastAudio=now;send(Relaxed);}
         return;
@@ -487,9 +594,11 @@ void onMessage(Message* m) {
         send(Relaxed);audioScan(false,playing&&snapshot>0);return;
     }
     if(muted){emit(105,0);muted=false;}
+    settle(now);
     double life=0;
     if(number(health,life)) {
-        if(hp>life+0.9 && life>=0){
+        // Blows with a known attacker arrive through the hit event with their direction.
+        if(hp>life+0.9 && life>=0 && (!hurtAt||now-hurtAt>320)){
             emit(Hit,clamp(int((hp-life)*2)+18,20,100));note("hit %.1f of %.1f",hp-life,hp);
         }
         hp=life;
@@ -497,8 +606,8 @@ void onMessage(Message* m) {
     mover.sample(now);
     int packed=int(snapshot)-64;
     if(packed<0) {
-        current=Relaxed;weaponID=0;priorAmmo=priorAction=-1;session=false;dry=false;loaded=0;reloadPending=false;
-        send(Relaxed);audioScan(true);return;
+        current=Relaxed;weaponID=0;priorAmmo=priorAction=-1;session=false;dry=false;loaded=0;reloadPending=false;priorPose=-1;
+        reactions(now,-1);send(Relaxed);audioScan(true);return;
     }
     int action=(packed%32)-2,ammo=packed/32;
     if(!session || now-lastForm>=90 || action==0 || action==1 || ammo!=priorAmmo) {
@@ -515,17 +624,26 @@ void onMessage(Message* m) {
     }
     send(current);
     if(current!=Relaxed) {
-        if(action==9||action==0||action==1)handle(now,450);
-        if(action==9 && priorAction!=9){
+        // Tube magazines and cylinders are loaded round by round in states of their own.
+        const bool reloading=action==9||(action>=15&&action<=17),was=priorAction==9||(priorAction>=15&&priorAction<=17);
+        if(reloading||action==0||action==1)handle(now,450);
+        if(reloading && !was){
             // Bluetooth gets one pattern. Over USB the real magazine and bolt sounds follow the
             // animation, and the pattern only stands in when none of them turns up.
             emit(200+Reload,80);reloadStart=now;reloadPending=true;note("reload");
         }
         if(reloadPending&&now-reloadStart>420){reloadPending=false;emit(Reload,72);}
         if(ammo>0)loaded=weaponID;
-        const bool empty=ammo==0&&loaded==weaponID&&action!=9&&ranged(current);
+        // One cartridge at a time. The counter grows with each of them, so none is missed even
+        // when an animation has no sound for it.
+        if(reloading&&priorAmmo>=0&&ammo>priorAmmo&&ammo-priorAmmo<=2&&(!roundAt||now-roundAt>140)&&strike){
+            roundAt=now;note("round %d",ammo);if(!toolAt||now-toolAt>220)strike(Round,95,0);
+        }
+        const bool empty=ammo==0&&loaded==weaponID&&!reloading&&ranged(current);
         if(empty!=dry){dry=empty;emit(107,dry?1:0);}
-        if(priorAmmo>=0 && ammo<priorAmmo && action!=9 && action!=0 && action!=1)
+        if((current==Melee||current==HeavyMelee||current==Saw)&&action>=2&&action<=4)blowAt=now;
+        reactions(now,action);
+        if(priorAmmo>=0 && ammo<priorAmmo && !reloading && action!=0 && action!=1)
         {
             emit(Shot,100);handle(now,rapidFire(current)?300:1300);note("shot ammo %d",ammo);
         }else if((current==Melee || current==HeavyMelee || current==Saw) && action==2 && priorAction!=2)
@@ -541,7 +659,7 @@ template<class F> void bind(HMODULE dll,const char* symbol,F& target) {
 }
 extern "C" __declspec(dllexport) bool NVSEPlugin_Query(const API* api, Info* info) {
     if(!api||!info)return false;
-    *info={1,"MojaveSense",100};
+    *info={1,"MojaveSense",110};
     return !api->editor && api->version>=0x06040000 && api->runtime==0x040020d0;
 }
 extern "C" __declspec(dllexport) bool NVSEPlugin_Load(const API* api) {
@@ -550,7 +668,8 @@ extern "C" __declspec(dllexport) bool NVSEPlugin_Load(const API* api) {
     bind(bridge,"MojaveSenseProfile",send);
     bind(bridge,"MojaveSenseExit",stop);
     bind(bridge,"MojaveSenseEvent",emit);
-    bind(bridge,"MojaveSenseScene33",stream);
+    bind(bridge,"MojaveSenseScene34",stream);
+    bind(bridge,"MojaveSenseStrike",strike);
     bind(bridge,"MojaveSenseWeapon",arm);
     bind(bridge,"MojaveSenseMotion",move);
     wchar_t file[MAX_PATH]{};
@@ -568,7 +687,8 @@ extern "C" __declspec(dllexport) bool NVSEPlugin_Load(const API* api) {
     }
     scripts=static_cast<ScriptAPI*>(api->query(6));
     auto bus=static_cast<Bus*>(api->query(2));
-    if(!send||!stop||!emit||!stream||!arm||!move||!scripts||!scripts->compile||!scripts->call||!bus||
+    events=static_cast<Events*>(api->query(8));
+    if(!send||!stop||!emit||!stream||!arm||!move||!strike||!scripts||!scripts->compile||!scripts->call||!bus||
        bus->version<4||!bus->listen)return false;
     if(!bus->listen(api->handle(),"NVSE",onMessage))return false;
     send(ms::Relaxed);

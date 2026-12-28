@@ -57,13 +57,13 @@ inline int cueFor(const char* file,unsigned flags,unsigned state){
 }
 struct Track {
     unsigned key;int id,level,loop;unsigned path=0;bool novel=false;
-    float side=0;bool own=false,heavy=false; // -1 is the left hand, own marks the player's weapon handling
+    float side=0;bool own=false,heavy=false;int touch=0; // -1 is the left hand, own marks the player's weapon handling
 };
 struct Scene {
     Track sources[sceneSlots]{};int count=0;
     void add(Track tr){
         if(tr.id<0||tr.id>=cueCount||tr.level<1||tr.level>100)return;
-        auto score=[](Track a){int f=cues[a.id].family;return a.level+(a.own?90:0)+((f<=8||f==19||f==storyFamily)?120:f==9?45:f==10?20:0);};
+        auto score=[](Track a){int f=cues[a.id].family;return a.level+(a.own||a.touch?90:0)+((f<=8||f==19||f==storyFamily)?120:f==9?45:f==10?20:0);};
         if(count<sceneSlots){sources[count++]=tr;return;}
         int low=0;
         for(int i=1;i<count;i++)if(score(sources[i])<score(sources[low]))low=i;
@@ -97,7 +97,7 @@ inline float cueGain(int kind){
 // motors cannot follow moves down into their range with its pitch and roughness intact.
 struct Touch {
     float phase[3]{},low=0,mid=0,high=0,pan=0,from=0,to=0,pitch=.45f,rough=.3f,wander=0,flutter=0;
-    unsigned seed=0x9e3779b9u;float hum=0;bool rolling=false;
+    unsigned seed=0x9e3779b9u;float hum=0;bool rolling=false,thick=false,airy=false;float stream=0;
     void tone(int family){
         hum=family==8?197.f:0.f;
         rolling=family==2||family==4||family==9||family==19;
@@ -129,7 +129,18 @@ struct Touch {
         };
         const float weight=low+(rolling?.36f:.1f)*mid;
         body=(v.grain?(from+(to-from)*((frame%48u)/48.f))*.72f:osc(0,hz1))*weight;
+        // Latches, needles and picks ring far above what the motor can follow. Give their envelope a body.
+        if(thick)body+=osc(0,61)*(.62f*mid+.50f*high);
         edge=.62f*osc(1,hz2)*mid*shake+.56f*osc(2,hz3)*high*(2-shake);
+        if(airy){
+            // Breath: no beat and no edge, only a stream that trembles. It crosses from the hand that
+            // holds the gun to the other one.
+            const float force=fmaxf(low,fmaxf(mid,high));stream+=(force-stream)*.0009f;
+            const float gust=.70f+.95f*flutter;
+            body=osc(0,57+9*wander)*stream*1.05f*gust;
+            edge=(osc(1,118+46*wander)*.74f+osc(2,171+58*flutter)*.52f)*stream*(1.75f+1.1f*wander);
+            const float way=v.count?float(frame)/float(v.count*480u):0;balance=.55f-1.0f*way;return;
+        }
         balance=pan;
     }
 };
@@ -146,7 +157,7 @@ struct SceneSynth {
         for(auto& p:players)p.target=0;
         for(int k=0;k<scene.count;k++){
             Track x=scene.sources[k];
-            if(x.id<0||x.id>=cueCount || (!c.field&&!x.own) || !c.useEffects)continue;
+            if(x.id<0||x.id>=cueCount || (!c.field&&!x.own&&!x.touch) || !c.useEffects)continue;
             int family=cues[x.id].family;
             if(isStroke(family)&&!c.swim)continue;
             if(c.detail<2 && (family==13||family==18||family==20||family==21))continue;
@@ -188,9 +199,14 @@ struct SceneSynth {
         // Magazines, bolts and levers of the weapon in hand, in time with their animation.
         for(int k=0;k<scene.count;k++){
             const Track& x=scene.sources[k];
+            if(x.touch)for(auto& p:players)if(p.id==x.id&&p.key==x.key){
+                const int scale=x.touch<=2?c.interface_:x.touch==3?c.contact:x.touch==4?c.reaction:c.sound;
+                p.touch.airy=x.touch==7;
+                p.target=.92f*sqrtf(x.level*.01f)*scale*.01f;p.limit=0;p.loop=x.loop!=0;p.touch.thick=true;
+            }
             if(x.own||x.heavy)for(auto& p:players)if(p.id==x.id&&p.key==x.key){
                 p.target=(x.own?.74f:.88f*c.field*.01f)*sqrtf(x.level*.01f)*c.sound*.01f;
-                p.limit=x.own?0:31200u;p.touch.rolling=p.touch.rolling||x.heavy;
+                p.limit=x.own?0:31200u;p.touch.thick=x.own;p.touch.rolling=p.touch.rolling||x.heavy;
             }
         }
         // Multiple layers of one detonation share the same gain budget.

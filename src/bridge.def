@@ -10,7 +10,8 @@ EXPORTS
     MojaveSenseProfile @9
     MojaveSenseExit @10
     MojaveSenseEvent @11
-    MojaveSenseScene33 @12
+    MojaveSenseScene34 @12
     MojaveSenseWeapon @13
     MojaveSenseMotion @14
+    MojaveSenseStrike @15
     XInputGetStateEx=_XInputGetStateEx@8 @100 NONAME

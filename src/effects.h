@@ -22,6 +22,7 @@ struct Settings {
     int enhanced=0, enabled=1, sound=80, recoil=100, kick=6, hits=85;
     int useEffects=1, hd=1, hdLevel=78, melee=1, native=0, field=86, detail=2, swim=70;
     int heart=45, landing=60, geiger=35, trace=0;
+    int contact=75, reaction=80, interface_=70;
     int autoSfx=1, autoExtra=2;
     void menu(const wchar_t* path) {
         auto opt=[&](const wchar_t* key,int value,int max){
@@ -33,6 +34,7 @@ struct Settings {
         heart=opt(L"Heartbeat",heart,100);
         landing=opt(L"Landing",landing,100);
         geiger=opt(L"Geiger",geiger,100);
+        contact=opt(L"Contact",contact,100);reaction=opt(L"Reactions",reaction,100);interface_=opt(L"Interface",interface_,100);
         sound=opt(L"SoundEffects",sound,100);
         recoil=opt(L"ShotRumble",recoil,100);
         hits=opt(L"DamageRumble",hits,100);
@@ -52,6 +54,7 @@ struct Settings {
         swim=opt(L"SwimHaptics",swim,100);
         heart=opt(L"Heartbeat",heart,100);landing=opt(L"Landing",landing,100);
         geiger=opt(L"Geiger",geiger,100);
+        contact=opt(L"Contact",contact,100);reaction=opt(L"Reactions",reaction,100);interface_=opt(L"Interface",interface_,100);
         field=opt(L"WorldHaptics",field,100);detail=opt(L"WorldDetail",detail,2);
         rumble=opt(L"Rumble",rumble,100);
         left=opt(L"L2",left,8); right=opt(L"R2",right,8);

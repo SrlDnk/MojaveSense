@@ -11,7 +11,7 @@ from fomod import installer
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
 BUILD = ROOT / 'build'
-PREFIX = 'MojaveSense-1.0.0'
+PREFIX = 'MojaveSense-1.1.0'
 TRANSLATION = 'MCM/Translations/MojaveSense.ini'
 
 

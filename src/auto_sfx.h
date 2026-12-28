@@ -30,6 +30,35 @@ inline unsigned fxName(const char* raw,char (&path)[260]){
 inline bool heavyStep(const char* name){
     return (strstr(name,"libertyprime\\foot\\")&&!strstr(name,"_far"))||strstr(name,"behemoth\\foot\\");
 }
+// Sounds that make sense only when the player caused them. The plugin says when that is so.
+enum class Touching : int {None,Ui,Self,Blow,Parry,Screen,Tool,Air};
+struct Claim {Touching what=Touching::None;float gain=0;};
+inline Claim claim(const char* s){
+    auto has=[&](const char* q){return strstr(s,q)!=nullptr;};
+    if(!strncmp(s,"fx\\ui\\",6)){
+        static constexpr struct {const char* part;float gain;} list[]={
+            {"lockpicking\\cylinderturn",0.75f},{"lockpicking\\cylindersqueak",0.78f},
+            {"lockpicking\\picktension",0.68f},{"lockpicking\\pickmovement",0.42f},{"lockpicking\\pickbreak",1.f},
+            {"lockpicking\\unlock",1.f},
+            {"hacking\\char\\enter",0.9f},{"hacking\\char\\multiple",0.62f},{"hacking\\char\\single",0.46f},{"hacking\\ui_hacking_passgood",0.78f},{"hacking\\ui_hacking_passbad",0.74f},
+            {"vats\\ui_vats_enter",0.76f}};
+        for(const auto& row:list)if(has(row.part))return {Touching::Ui,row.gain};
+        // The same clicks serve every menu of the game. They count only on a terminal screen.
+        if(has("ui_menu_focus")||has("ui_menu_prevnext"))return {Touching::Screen,.95f};
+        return {};
+    }
+    // Animation packs give a jammed gun a life of its own: a breath through the barrel, a fist, a shake.
+    if(!has("\\npc\\")&&!has("\\fol\\")&&!has("\\obj\\")&&!has("\\amb\\")&&!has("\\emt\\")&&!has("\\qst\\")&&!has("\\voc\\")&&!has("\\mus\\")){
+        if(has("\\blow")&&!has("blowup")&&!has("blowback"))return {Touching::Air,1.f};
+        if(has("jam")||has("_punch")||has("_smack")||has("\\slap")||has("canshake"))return {Touching::Tool,1.f};
+    }
+    if(has("human\\using\\stimpak"))return {Touching::Self,.9f};
+    if(has("wpn\\block\\"))return {Touching::Parry,.95f};
+    if(has("fx\\melee\\")||has("wpn\\hand\\hit\\")||has("zapglove\\impact")||has("bangglass"))return {Touching::Blow,1.f};
+    return {};
+}
+// These are never picked up by the ordinary scan, so the bank has to ask for them by name.
+inline bool wanted(const char* s){const auto w=claim(s).what;return w==Touching::Ui||w==Touching::Self||w==Touching::Screen||w==Touching::Air||w==Touching::Tool;}
 struct Route {int id=-1,kind=-1;unsigned path=0;bool novel=false;};
 // Bank key of a sound file. The bank files both formats under the WAV name.
 inline unsigned soundFile(const char* raw){
@@ -63,6 +92,24 @@ inline bool modSafe(const char* s,unsigned flags,unsigned state){
         if(strstr(s,word))return false;
     return true;
 }
+// Animation packs name their magazines, slides and shells freely. Such a sound counts as weapon
+// handling only: it plays for the gun in the player's hands and stays silent for everybody else.
+inline bool handlingName(const char* s){
+    for(auto no:{"\\drs\\","\\obj\\","\\qst\\","\\trp\\","\\phy\\","\\itm\\","\\fx\\fx\\","\\amb\\","weather\\","explosion","door","gate","expl","fire","shoot","swing",
+        "attack","spin","image","magic","magnet","damage","bullet_","impact","ricochet","\\hit_","_hit"})if(strstr(s,no))return false;
+    const char* cut=strrchr(s,'\\');const char* name=cut?cut+1:s;
+    for(auto part:{"slide","bolt","lever","shellin","shellsin","shellout","shellsout","rack","chamber","charg","cock","hammer","cylinder","speedload",
+        "mag","clip","pump","belt","feed","insert","eject","reload","safety","latch"})if(strstr(name,part))return true;
+    bool gun=false;
+    for(auto type:{"wpn","weapon","rifle","shotgun","pistol","revolver","smg","carbine","minigun","sniper","machinegun","repeater","launcher","lmg","laser","plasma","gauss"})gun=gun||strstr(s,type);
+    if(!gun)return false;
+    for(auto part:{"open","close","release","draw","grab","equip","click","lock","place","pull","push","cover","handle","load","round","cell","battery","barrel",
+        "tube","lid","catch","twist","holster","crank","turn","start"})if(strstr(name,part))return true;
+    // Takes are numbered: drum_in.wav, magin2.wav, shellin (3).wav.
+    const char* dot=strrchr(name,'.');int n=dot?int(dot-name):int(strlen(name));
+    while(n>0&&(strchr("0123456789() _-",name[n-1])))--n;
+    return (n>=2&&!strncmp(name+n-2,"in",2))||(n>=3&&!strncmp(name+n-3,"out",3));
+}
 inline Route route(const char* raw,unsigned flags,unsigned state,int id,int oldKind,bool automatic){
     Route r{id,oldKind,0,false};
     if(!raw)return {};
@@ -75,7 +122,7 @@ inline Route route(const char* raw,unsigned flags,unsigned state,int id,int oldK
     bool full=strchr(s,'\\')!=nullptr;
     if(id>=0)return r;
     // The event only lends its slot here. The step itself comes from the scanned file.
-    if(heavyStep(s))return automatic?Route{743,-1,h,true}:Route{};
+    if(heavyStep(s)||wanted(s))return automatic?Route{743,-1,h,true}:Route{};
     if(full?listed(curatedPaths,h):listed(curatedNames,h))return {};
     if(!automatic||!modSafe(s,flags,state))return {};
     auto has=[&](const char* q){return strstr(s,q)!=nullptr;};
@@ -100,7 +147,7 @@ inline Route route(const char* raw,unsigned flags,unsigned state,int id,int oldK
     }else if(gun&&(has("fire")||has("shoot")||has("attack")||has("gunshot")||has("_shot_")||has("_shot."))){
         sample=has("laser")?824:has("plasma")?1381:has("shotgun")?1692:has("pistol")?998:has("launcher")?1581:841;
         kind=Nearby; // Only an actual player action can kick the adaptive trigger.
-    }
+    }else if(handlingName(s)){sample=h&1?397:214;kind=Reload;}
     if(sample<0||sample>=cueCount)return {};
     return {sample,kind,h,true};
 }

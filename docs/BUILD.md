@@ -1,6 +1,6 @@
 [English](../README.md) · [Русский](../README.ru.md)
 
-# Building MojaveSense 1.0
+# Building MojaveSense 1.1
 
 ## Windows build
 
@@ -56,11 +56,12 @@ To test Vorbis with a local sample, run `py -3 tools/test_bank.py --game-dir "C:
 - `src/field_ids.h` holds event keys and families. `src/auto_ids.h` contains reviewed inclusions and exclusions. `src/auto_sfx.h` handles names the list doesn't cover.
 - `src/sources.h` resolves loose files and BSA 103/104 entries. Both WAV and Ogg Vorbis entries can be stored uncompressed or with zlib compression. A loose file wins over an archive entry at the same path.
 - `src/vorbis.h` uses the [Vorbisfile callbacks](https://xiph.org/vorbis/doc/vorbisfile/ov_open_callbacks.html) and [ov_read](https://xiph.org/vorbis/doc/vorbisfile/ov_read.html) on the background worker. It accepts a single Vorbis stream at 8–96 kHz, with one or two channels. It decodes to temporary in-memory PCM. The game libraries are never packaged.
-- `src/world.h` filters mixer voices before they reach USB or Bluetooth. Gunfire and reloads of other characters are ignored. `src/sfx.h` adds the position of each voice relative to the listener. It scales the event by distance and pans it. Voices flagged as first person belong to the player and pass while the weapon is being handled.
+- `src/world.h` filters mixer voices before they reach USB or Bluetooth. Gunfire and reloads of other characters are ignored. `src/sfx.h` adds the position of each voice relative to the listener. It scales the event by distance and pans it. Voices flagged as first person belong to the player and pass while the weapon is being handled. `claim` in `src/auto_sfx.h` lists the sounds that count only when the player caused them, such as lock picks, terminals, blocks and jams.
 - `src/oneshots.h` sets limits for short effects shared across WAV and Ogg Vorbis versions of a sound. Variations in one group share a cooldown.
 - `src/envelopes.h` and `src/auto_wave.h` convert samples to 16 bytes per 10 ms: three band energies, balance, ten 1 kHz samples of the 35–240 Hz band at unit level, pitch and roughness. The reader caps each input at 24 MiB. Known effects use up to 120 seconds. The scanner accepts up to 2,048 unfamiliar one-shots of up to 30 seconds each. It analyzes only the first 1.4 seconds and limits playback separately.
 - `src/indexer.h` builds the cache on a background worker. It compares archive metadata and checks loose file contents. When an archive changes it can reuse an envelope if the underlying audio still matches. Bump `format` when changing how envelopes are encoded or shaped.
 - `src/voices.h` supplies brief procedural effects during startup. `src/field.h` plays the bank and `src/waves.h` renders shots and mixes two haptic channels at 48 kHz. The output filter follows the measured response of the actuator, which peaks at 60 Hz. A decoded silent file stays silent.
+- `src/moments.h` renders events the game reports as facts instead of sounds: a blade that landed, a block, a broken limb, a stagger, a single cartridge. `src/profiles.cpp` gets hits from the xNVSE `onhit` event and reads their numbers one frame later.
 - `src/body.h` renders swimming, landing, heartbeat and Geiger clicks from the player state.
 - `src/trigger.h` builds the R2 pull and kick for one weapon. The class sets the pattern. Damage, weight, magazine size, rate of fire and form ID set the details.
 - `src/dynamics.h` times the kick. The R2 lever starts moving after about 20 ms and needs about 70 ms for its full travel. Pushes shorter than 50 ms barely move it, and without a release of about 40 ms it never falls back.

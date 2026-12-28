@@ -21,7 +21,9 @@ struct Node {Node* next;unsigned key;Playing* value;};
 struct Sounds {void* table;unsigned buckets;Node** heads;unsigned count;};
 struct AudioView {unsigned char unknown[0x54];Sounds running;unsigned char extra[0xdc];float levels[6];};
 static_assert(offsetof(AudioView,levels)==0x140 && offsetof(Playing,path)==0x36 && offsetof(Playing,origin)==0x218 && sizeof(Playing)==0x230 && sizeof(Node)==12);
-struct Heard {unsigned key;int kind,level,id,loop;unsigned path=0;bool novel=false,allowed=false,own=false;float side=0;bool heavy=false;};
+struct Heard {unsigned key;int kind,level,id,loop;unsigned path=0;bool novel=false,allowed=false,own=false;float side=0;bool heavy=false,touch=false;Touching what=Touching::None;};
+// What the player is busy with right now.
+struct Busy {bool blow=false,parry=false,terminal=false;};
 struct SoundBatch {Heard items[128]{};int used=0;unsigned fire=0;};
 // Where the player listens from, in game units. About 70 units make a metre.
 struct Ear {bool known=false,facing=false;float at[3]{},front[3]{},top[3]{};};
@@ -56,10 +58,13 @@ inline float carry(const char* path,int family,float dist){
     return x<=0?1.f:x>=1?0.f:powf(1-x,1.7f);
 }
 inline bool heavyFile(const char* path){char name[260]{};fxName(path,name);return heavyStep(name);}
+struct ClaimName {char text[260]{};};
+inline ClaimName claimName(const char* path){ClaimName n;fxName(path,n.text);return n;}
+inline Claim claimOf(const char* path){char name[260]{};fxName(path,name);return claim(name);}
 using SoundLog=void(*)(unsigned key,const char* path,unsigned flags,int level,float dist,float side,int decision);
 inline SoundLog soundLog=nullptr;
 inline float unit(float x){return x>0?(x>1?1:x):0;}
-inline bool collect(const AudioView* view,SoundBatch* batch,bool automatic=true,const Ear& ear=Ear{}) {
+inline bool collect(const AudioView* view,SoundBatch* batch,bool automatic=true,const Ear& ear=Ear{},const Busy& busy=Busy{}) {
     // A voice may finish on the mixer thread between two reads. Discard an
     // inconsistent snapshot instead of taking any lock used by the game.
     __try {
@@ -89,6 +94,17 @@ inline bool collect(const AudioView* view,SoundBatch* batch,bool automatic=true,
                 // First person sounds belong to the player. Nobody else can stand inside the camera.
                 const bool first=(sound.flags&0x40000u)!=0,mine=first||(placed&&dist<130);
                 if(first&&gunReport(sound.path,r))batch->fire=soundFile(sound.path);
+                const Claim c=claimOf(sound.path);
+                const bool near2=first||!placed||dist<(c.what==Touching::Self?150.f:340.f);
+                const bool caused=r.id>=0&&(c.what==Touching::Ui||(c.what==Touching::Screen&&busy.terminal)||(near2&&((c.what==Touching::Self&&(first||placed))||((c.what==Touching::Air||c.what==Touching::Tool)&&mine)||(c.what==Touching::Blow&&busy.blow)||
+                    (c.what==Touching::Parry&&busy.parry))));
+                if(caused){
+                    if(soundLog)soundLog(entry.key,sound.path,sound.flags,level,dist,side,100+int(c.what));
+                    const float aside=c.what==Touching::Blow?side*.5f:0.f;
+                    Heard h{entry.key,-1,clamp(int(level*c.gain*c.gain+.5f),1,100),r.id,int((sound.flags&0x10)||(sound.state&0x20000)),r.path,r.novel,true,false,aside};
+                    h.touch=true;h.what=c.what==Touching::Screen?Touching::Ui:c.what;batch->items[batch->used++]=h;continue;
+                }
+                if(c.what!=Touching::None&&wanted(claimName(sound.path).text))continue;
                 const bool own=mine&&handling(sound.path,r);
                 if(soundLog)soundLog(entry.key,sound.path,sound.flags,level,dist,side,own?100:int(decision));
                 if(own){

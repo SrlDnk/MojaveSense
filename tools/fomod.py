@@ -11,13 +11,13 @@ def xml(root):
 def installer(base, translations, tables, banner):
     add = ET.SubElement
     meta = ET.Element('fomod')
-    for key, val in [('Name', 'MojaveSense'), ('Author', 'SrlDnk'), ('Version', '1.0.0'),
+    for key, val in [('Name', 'MojaveSense'), ('Author', 'SrlDnk'), ('Version', '1.1.0'),
                      ('Website', 'https://github.com/SrlDnk/MojaveSense')]:
         add(meta, key).text = val
     payload = {'fomod/info.xml': xml(meta), 'fomod/vegas.gif': banner}
     doc = ET.Element('config', {'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance',
                                 'xsi:noNamespaceSchemaLocation': 'http://qconsulting.ca/fo3/ModConfig5.0.xsd'})
-    add(doc, 'moduleName').text = 'MojaveSense 1.0'
+    add(doc, 'moduleName').text = 'MojaveSense 1.1'
     add(doc, 'moduleImage', path='fomod\\vegas.gif', showImage='true')
     required = add(doc, 'requiredInstallFiles')
     steps = add(doc, 'installSteps', order='Explicit')

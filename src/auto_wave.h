@@ -85,7 +85,7 @@ inline void grain(const Byte* pcm,unsigned ch,unsigned rate,unsigned samples,uns
         }
     }
 }
-inline bool analyzeWave(const Byte* data,unsigned bytes,ModWave& out){
+inline bool analyzeWave(const Byte* data,unsigned bytes,ModWave& out,bool steady=false){
     if(!data||bytes<44||memcmp(data,"RIFF",4)||memcmp(data+8,"WAVE",4))return false;
     unsigned ch=0,rate=0,size=0;const Byte* pcm=nullptr;
     unsigned end=read32(data+4);
@@ -126,7 +126,7 @@ inline bool analyzeWave(const Byte* data,unsigned bytes,ModWave& out){
         energy[i][3]=128+115*(r-l)/(r+l+1e-8f);
     }
     // A detected but silent/steady WAV is a veto, not an invitation to play a stock sample.
-    if(!count||peak<.004f||(count>=42&&total>peak*.73f*count)){out.length=0;return true;}
+    if(!count||peak<.004f||(!steady&&count>=42&&total>peak*.73f*count)){out.length=0;return true;}
     const float scale=peak>.075f?peak:.075f;
     for(unsigned i=0;i<count;i++){
         for(unsigned j=0;j<3;j++)

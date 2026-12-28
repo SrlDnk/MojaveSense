@@ -22,6 +22,8 @@ void fakeStop(){closed=true;}
 WeaponTag armed{};Motion moved{};
 void fakeArm(const WeaponTag* t){armed=*t;}
 void fakeMove(const Motion* m){moved=*m;}
+int struckKind[Moments+1]{},struckSide=0;
+void fakeStrike(int kind,int level,int side){if(level>0)++struckKind[kind+1];struckSide=side;}
 void* fakeCompile(const char*){compileCalls++;return (void*)(uintptr_t(compileCalls));}
 bool fakeCall(void* f,void*,void*,Value* out,unsigned char,...){
     out->type=1;out->number=0;
@@ -314,7 +316,7 @@ int main(int argc,char** argv){
     api.editor=1;CHECK(!NVSEPlugin_Query(&api,&info));
     api.editor=0;api.runtime=0;CHECK(!NVSEPlugin_Query(&api,&info));
     ScriptAPI mock{};mock.call=fakeCall;mock.compile=fakeCompile;
-    scripts=&mock;send=fakeSend;stop=fakeStop;arm=fakeArm;move=fakeMove;
+    strike=fakeStrike;scripts=&mock;send=fakeSend;stop=fakeStop;arm=fakeArm;move=fakeMove;
     audio=false;emit=fakeEmit;
     dispatch(Deferred);CHECK(received==Relaxed);
     dispatch(Loop);CHECK(scriptState==101 && received==Relaxed);
@@ -776,6 +778,84 @@ int main(int argc,char** argv){
             CHECK(!hear("fx/npc/robotlibertyprime/foot/far/npc_robotlibertyprime_foot_l_far.wav",300,0,0x0a).used);
             CHECK(!hear("fx/npc/deathclaw/foot/npc_deathclaw_foot_01.wav",100,0,0x0a).used);
             for(int k=0;k<200;k++){prime.items[0].key=9000+k;Scene march{};selectScene(prime,true,false,70000+k*900,march);CHECK(march.count==1&&march.sources[0].heavy);}
+            {
+                // Things the player causes: heard only in the right moment and within reach.
+                auto listen=[&](const char* path,float x,Busy busy,unsigned flags=2){
+                    Playing s{};s.key=150;s.volume=1;s.flags=flags;strcpy_s(s.path,path);s.origin[0]=1000+x;s.origin[1]=2000;s.origin[2]=500;
+                    Node node{nullptr,s.key,&s};Node* head=&node;AudioView v{};v.running={nullptr,1,&head,1};v.levels[0]=v.levels[3]=1;
+                    SoundBatch b;CHECK(collect(&v,&b,true,ear,busy));return b;
+                };
+                const char* contact="fx/fx/melee/knife/flesh/fx_melee_knife_flesh_01.wav";const char* parry="fx/wpn/block/pipe/wpn_block_pipe_02.wav";
+                const char* pick="fx/ui/lockpicking/pickbreak/ui_lockpicking_pickbreak_01.wav";
+                CHECK(!listen(contact,60,{}).used&&!listen(parry,60,{}).used);
+                CHECK(!listen(contact,60,{false,true}).used&&!listen(parry,60,{true,false}).used);
+                CHECK(listen(contact,90,{true,false}).items[0].what==Touching::Blow&&!listen(contact,900,{true,false}).used);
+                CHECK(listen(parry,60,{false,true}).items[0].touch);
+                // Tried and turned down: doors, boxes, switches, aiming and the menus stay still.
+                for(auto no:{"fx/drs/containers/drs_footlockermetal_open.wav","fx/obj/switch/obj_switch_button_b.wav",
+                    "fx/weaponfoleyis/4/in/pistoladsup 1.wav","fx/ui/repairweapon/ui_repairweapon_01.wav","fx/ui/pipboy/ui_pipboy_tab.wav","fx/ui/items/generic/up/ui_items_generic_up_01.wav","fx/ui/ui_levelup.wav","fx/ui/vats/ui_vats_selecttarget.wav"}){
+                    CHECK(claimOf(no).what==Touching::None);for(unsigned f:{1u,2u,0x40001u})CHECK(!listen(no,60,{true,true,true},f).used);
+                }
+                // Weapon parts from animation packs nobody has listed: mine are felt, a neighbour's are not.
+                for(auto part:{"fx/newpack/m1911/sliderelease.wav","fx/newpack/leverdown2.wav","fx/newpack/ak/magout.wav","fx/newpack/shotgun/shellin (3).wav","fx/newpack/rifle/drum_in.wav","fx/newpack/lmg_cover_open.wav"}){
+                    const auto held2=listen(part,0,{},0x40001);CHECK(held2.used==1&&held2.items[0].own);CHECK(!listen(part,400,{}).used);
+                }
+                for(auto part:{"fx/newpack/image1.wav","fx/newpack/opening.wav","fx/newpack/pistol_whip_hit.wav","fx/newpack/margin.wav"})CHECK(!listen(part,0,{},0x40001).used);
+                // Doors that shook the hands before still do, the vault ones first of all.
+                for(auto door:{"fx/drs/vault/drs_vaultvertical_01_open.wav","fx/drs/vault/drs_vaultverticalrusty_01_open.wav","fx/drs/vault/drs_vault_blast_01_open.wav","fx/drs/vault_door/drs_vaultdoor_opn.wav","fx/drs/drs_vaultgear_open.wav","fx/drs/drs_metalheavysingle_01_open.wav"}){
+                    const auto opened=listen(door,140,{});CHECK(opened.used==1&&!opened.items[0].touch&&opened.items[0].level>60);
+                }
+                auto lock=listen(pick,0,{},1);CHECK(lock.used==1&&lock.items[0].what==Touching::Ui&&lock.items[0].novel);
+                CHECK(listen("fx/npc/human/using/stimpak/npc_human_using_stimpak_01.wav",40,{}).used==1&&!listen("fx/npc/human/using/stimpak/npc_human_using_stimpak_01.wav",400,{}).used);
+                for(auto quiet2:{"fx/ui/menu/ui_menu_ok.wav","fx/ui/pipboy/ui_pipboy_scroll.wav","fx/ui/radio/ui_radio_static.wav","fx/ui/hacking/ui_hacking_fanhum.wav"})CHECK(!listen(quiet2,0,{true,true},1).used);
+                for(auto jam:{"fx/rock/blow2.wav","fx/hit/blowbarrel.wav","fx/rock/wpn_jam_punch.wav","fx/wpn/pistollaser/wpn_pistollaser_jam.wav","fx/rock/canshake.wav","fx/rock/smg_jam_smack.wav"}){
+                    CHECK(listen(jam,0,{},0x40001).used==1&&listen(jam,60,{}).used==1);CHECK(!listen(jam,500,{}).used); // mine, not the neighbour's
+                }
+                CHECK(listen("fx/rock/blow2.wav",0,{},0x40001).items[0].what==Touching::Air);
+                for(auto other:{"fx/obj/vertibird/vertibird/sfx_vertibird_blowup.wav","fx/npc/human/beatslave/slap/npc_human_beatslave_slap_01.wav","fx/fol/idle/swatting/slap/npc_idle_swat_slap_01.wav"})CHECK(claimOf(other).what==Touching::None);
+                const char* row="fx/ui/menu/ui_menu_focus.wav";Busy screen;screen.terminal=true;
+                CHECK(!listen(row,0,{},1).used&&listen(row,0,screen,1).items[0].what==Touching::Ui);
+                for(auto key2:{"fx/ui/hacking/char/single/ui_hacking_charsingle_01.wav","fx/ui/hacking/char/multiple/ui_hacking_charmultiple_02.wav","fx/ui/hacking/char/enter/ui_hacking_charenter_01.wav"})CHECK(listen(key2,0,{},1).used==1);
+                CHECK(!listen("fx/ui/hacking/char/ui_hacking_charscroll_lp.wav",0,screen,1).used);
+                // The menu pauses the game, not the lock.
+                Scene menu{};selectScene(lock,false,false,60000,menu);CHECK(menu.count==1&&menu.sources[0].touch==1);
+                menu={};auto hit=listen(contact,90,{true,false});selectScene(hit,false,false,60000,menu);CHECK(!menu.count);
+                selectScene(hit,true,false,60000,menu);CHECK(menu.count==1);
+            }
+            {
+                HitFacts h;h.ok=true;h.health=20;h.type=5;h.from[0]=200;h.from[1]=2000;h.from[2]=500;
+                auto total=[&]{int n=0;for(int v:struckKind)n+=v;return n;};strike=fakeStrike;
+                memset(struckKind,0,sizeof(struckKind));hitEvent(90000,h,true,ear);CHECK(struckKind[0]==1&&struckSide<-90&&total()==1);   // shot from the left
+                h.from[0]=1900;h.flags=0x80;hitEvent(90500,h,true,ear);CHECK(struckKind[0]==2&&struckKind[Broken+1]==1&&struckSide>40);
+                h.flags=0x2000;hitEvent(91000,h,true,ear);CHECK(struckKind[Scorched+1]==1&&struckKind[0]==2);
+                h.flags=1;h.type=2;h.health=0;hitEvent(91500,h,true,ear);CHECK(struckKind[Guard+1]==1&&parryAt==91500);
+                memset(struckKind,0,sizeof(struckKind));h.flags=0;h.health=15;h.type=5;hitEvent(92000,h,false,ear);CHECK(!total());   // an ordinary bullet that landed stays silent
+                h.flags=4;hitEvent(92300,h,false,ear);CHECK(!total());                      // neither does a critical one
+                h.flags=0x400;for(int k=0;k<10;k++)hitEvent(92500+k*20,h,false,ear);CHECK(struckKind[Ambush+1]==1);
+                h.flags=0;h.type=1;h.mass=12;hitEvent(93000,h,false,ear);CHECK(struckKind[Contact+1]==1&&blowAt==93000);
+                // Loading a tube: one press per cartridge, and no second one when the animation has a sound.
+                {
+                    const auto keepSend=send;const auto keepEmit=emit;equip(0x8ed0a);dispatch(Postload);observedHP=200;memset(struckKind,0,sizeof(struckKind));
+                    weaponCode=64+2+2*32;dispatch(Loop);
+                    for(int n=3;n<=6;n++){roundAt=0;toolAt=0;weaponCode=64+2+17+n*32;dispatch(Loop);dispatch(Loop);}
+                    CHECK(struckKind[Round+1]==4);
+                    roundAt=0;toolAt=ticks();weaponCode=64+2+17+7*32;dispatch(Loop);CHECK(struckKind[Round+1]==4);
+                    dispatch(MainMenu);memset(struckKind,0,sizeof(struckKind));toolAt=roundAt=0;(void)keepSend;(void)keepEmit;
+                }
+                priorPose=-1;reactions(0,1);reactions(0,10);reactions(0,10);CHECK(struckKind[Reel+1]==1);reactions(0,1);
+                blowAt=parryAt=hurtAt=ambushAt=0;
+                // Every event is strong enough to feel, distinct from the others, and follows its side.
+                std::vector<double> prints[Moments];
+                for(int k=0;k<Moments;k++)for(float s:{0.f,-1.f}){
+                    WaveBus bus2;HapticFrame f{};f.enabled=true;float out2[1920]{},peak=0;double l=0,r=0;std::vector<double> print;Settings o;
+                    f.mixer.strike(k,100,s,5010); // straight after silence, together with the first frame
+                    for(int n=0;n<62;n++){f.updated=5010+n*10;bus2.render(out2,480,f,o,f.updated);double e2=0;
+                        for(int j=0;j<480;j++){const float lh=out2[4*j+2],rh=out2[4*j+3];peak=fmaxf(peak,fmaxf(fabsf(lh),fabsf(rh)));l+=lh*lh;r+=rh*rh;e2+=lh*lh;}print.push_back(e2);}
+                    CHECK(peak>(k==Click?.10f:.25f)&&peak<=.92f);
+                    if(s<0)CHECK(l>r*3);else prints[k]=print;
+                }
+                for(int one=0;one<Moments;one++)for(int two=0;two<one;two++){double d=0,n=0;for(int k=0;k<62;k++){d+=fabs(prints[one][k]-prints[two][k]);n+=prints[one][k]+prints[two][k];}CHECK(d>n*.08);}
+            }
             const char* mag="fx/wpn/pistol_10mm/reload/wpn_pistol10mm_reloadchamber.wav";
             auto own=hear(mag,30,0,0x40001);CHECK(own.used==1&&own.items[0].own&&!hear(mag,600,0).used);
             handlingWeapon=false;Scene idle{};selectScene(own,true,false,50000,idle);CHECK(!idle.count);

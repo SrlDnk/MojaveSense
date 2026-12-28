@@ -71,7 +71,7 @@ struct Source {
     unsigned key=0,twin=0,offset=0,size=0,folder=0;
     Key identity=0;
     int slot=-1;
-    bool archive=false,compressed=false,prefix=false,ogg=false;
+    bool archive=false,compressed=false,prefix=false,ogg=false,steady=false;
     Bytes decode(Reader& reader)const{
         auto bytes=reader.read(offset,size);
         size_t pos=prefix&&!bytes.empty()?1u+bytes[0]:0;
@@ -107,6 +107,7 @@ struct Sources {
             auto m=route(raw.c_str(),0,0,id,-1,automatic);
             if(m.id<0)return;
             if(m.novel){
+                s.steady=wanted(raw.c_str());
                 if(!chosen.count(s.key)){
                     if(novel>=cacheCapacity)return;
                     ++novel;
