@@ -61,6 +61,22 @@ inline bool heavyFile(const char* path){char name[260]{};fxName(path,name);retur
 struct ClaimName {char text[260]{};};
 inline ClaimName claimName(const char* path){ClaimName n;fxName(path,n.text);return n;}
 inline Claim claimOf(const char* path){char name[260]{};fxName(path,name);return claim(name);}
+// A sound keeps its name and its flags from start to finish, so it is judged once and remembered.
+struct Judged {
+    unsigned key=0,flags=0,state=0;int band=-1;bool automatic=false;char path[254]{};
+    int id=-1,kind=-1;bool live=false,listed=false,hands=false,report=false;Route r;Decision decision=Decision::Unknown;Claim c;
+};
+inline Judged judged[256]{};
+inline const Judged& judge(const Playing& s,int level,bool automatic){
+    Judged& j=judged[s.key&255];const int band=level<27?0:level<35?1:2; // the only levels the rules ask about
+    if(j.key==s.key&&j.flags==s.flags&&j.state==s.state&&j.band==band&&j.automatic==automatic&&!strcmp(j.path,s.path))return j;
+    j={};j.key=s.key;j.flags=s.flags;j.state=s.state;j.band=band;j.automatic=automatic;strcpy_s(j.path,s.path);
+    j.kind=soundType(s.path,s.flags,s.state);j.id=cueFor(s.path,s.flags,s.state);j.live=oneShot::live(j.id,s.flags);
+    if(!j.live)return j;
+    j.r=route(s.path,s.flags,s.state,j.id,j.kind,automatic);j.decision=worldDecision(s.path,j.r,level,s.flags,s.state);
+    j.c=claimOf(s.path);j.listed=wanted(claimName(s.path).text);j.hands=handling(s.path,j.r);j.report=gunReport(s.path,j.r);
+    return j;
+}
 using SoundLog=void(*)(unsigned key,const char* path,unsigned flags,int level,float dist,float side,int decision);
 inline SoundLog soundLog=nullptr;
 inline float unit(float x){return x>0?(x>1?1:x):0;}
@@ -81,20 +97,18 @@ inline bool collect(const AudioView* view,SoundBatch* batch,bool automatic=true,
                 if(sound.key!=entry.key || p->value!=entry.value || p->key!=entry.key)continue;
                 sound.path[253]=0;
                 if(!sound.path[0] || (sound.state&0x410))continue;
-                int kind=soundType(sound.path,sound.flags,sound.state);
                 float v=unit(sound.volume)*gain;
                 if(v<0.015f)continue;
                 int level=clamp(int(100.0f*v+0.5f),1,100);
-                int id=cueFor(sound.path,sound.flags,sound.state);
-                if(!oneShot::live(id,sound.flags))continue;
-                Route r=route(sound.path,sound.flags,sound.state,id,kind,automatic);
-                auto decision=worldDecision(sound.path,r,level,sound.flags,sound.state);
+                const Judged& known=judge(sound,level,automatic);
+                if(!known.live)continue;
+                const int id=known.id;Route r=known.r;auto decision=known.decision;
                 float dist=-1,side=0;
                 const bool placed=!(sound.flags&1u)&&place(ear,sound.origin,dist,side);
                 // First person sounds belong to the player. Nobody else can stand inside the camera.
                 const bool first=(sound.flags&0x40000u)!=0,mine=first||(placed&&dist<130);
-                if(first&&gunReport(sound.path,r))batch->fire=soundFile(sound.path);
-                const Claim c=claimOf(sound.path);
+                if(first&&known.report)batch->fire=soundFile(sound.path);
+                const Claim& c=known.c;
                 const bool near2=first||!placed||dist<(c.what==Touching::Self?150.f:340.f);
                 const bool caused=r.id>=0&&(c.what==Touching::Ui||(c.what==Touching::Screen&&busy.terminal)||(near2&&((c.what==Touching::Self&&(first||placed))||((c.what==Touching::Air||c.what==Touching::Tool)&&mine)||(c.what==Touching::Blow&&busy.blow)||
                     (c.what==Touching::Parry&&busy.parry))));
@@ -104,8 +118,8 @@ inline bool collect(const AudioView* view,SoundBatch* batch,bool automatic=true,
                     Heard h{entry.key,-1,clamp(int(level*c.gain*c.gain+.5f),1,100),r.id,int((sound.flags&0x10)||(sound.state&0x20000)),r.path,r.novel,true,false,aside};
                     h.touch=true;h.what=c.what==Touching::Screen?Touching::Ui:c.what;batch->items[batch->used++]=h;continue;
                 }
-                if(c.what!=Touching::None&&wanted(claimName(sound.path).text))continue;
-                const bool own=mine&&handling(sound.path,r);
+                if(known.listed)continue;
+                const bool own=mine&&known.hands;
                 if(soundLog)soundLog(entry.key,sound.path,sound.flags,level,dist,side,own?100:int(decision));
                 if(own){
                     batch->items[batch->used++]={entry.key,-1,level,r.id,0,r.path,r.novel,true,true,0.f};

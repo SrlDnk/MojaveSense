@@ -81,17 +81,16 @@ inline bool live(int id,unsigned flags){
     // Shared with ordinary neon signs and a background camp alarm.
     // The X-13 script requests only the non-positional (2D) instances.
     Group g=category(id);
-    if((g==Success||g==Transition)&&!(flags&64u))return false;
+    if((g==Success||g==Transition)&&!(flags&1u))return false;
     return true;
 }
 inline bool allowed(int id,unsigned flags,unsigned state){
-    // Restrict these two record-flag exceptions to the reviewed sound IDs.
     const auto tag=category(id);
     if(tag==Groups||tag==Temple)return false;
-    if(tag==DeepGate||tag==Barrier||tag==ImpactSoil||tag==Aircraft||tag==Distant||tag==Launch||tag==Divide||tag==Flash)flags&=~0x800u;
-    if(tag==Warning)flags&=~4u;
-    if((flags&(2u|4u|8u|16u|256u|0x800u|0x100000u))||(state&(0x410|0x20000)))return false;
-    if(flags&&rule(id).group==Alarm&&!(flags&64))return false;
+    // These are the flags of a playing sound, and they differ from the flags of its record:
+    // 1 flat, 2 placed in the world, 4 voice, 8 footstep, 0x10 loop, 0x800 music, 0x100000 radio.
+    if((flags&(4u|8u|16u|0x800u|0x100000u))||(state&(0x410|0x20000)))return false;
+    if(flags&&rule(id).group==Alarm&&!(flags&1u))return false;
     return true;
 }
 }

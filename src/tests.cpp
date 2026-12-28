@@ -146,11 +146,11 @@ int main(int argc,char** argv){
         const char* replacement="fx/obj/vertibird/blades/obj_vertibird_blades_a_lp.ogg";
         auto ogg=route(replacement,0,0,check(replacement),-1,false);
         CHECK(ogg.id==demos[0]&&ogg.path==oggMarker&&!ogg.novel);
-        CHECK(check("amb_thestripgate_alarm_01.ogg",0x40)==extraBase+8);
-        CHECK(check("amb_thestripgate_alarm_01.ogg",0x100e)<0);
+        CHECK(check("amb_thestripgate_alarm_01.ogg",0x121)==extraBase+8);
+        CHECK(check("amb_thestripgate_alarm_01.ogg",0x122)<0);
         for(int id=extraBase;id<cueCount;++id){
             CHECK(!oneShot::allowed(id,16,0)&&!oneShot::allowed(id,0,0x20000));
-            CHECK(!oneShot::allowed(id,2,0)&&!oneShot::allowed(id,256,0));
+            CHECK(oneShot::allowed(id,0x121,0)==(id!=templeCue)&&!oneShot::allowed(id,0x12a,0)&&!oneShot::allowed(id,0x921,0));
             CHECK(cueIndex(cues[id].hash)==(id==templeCue?-1:id));
         }
         // A load into an already collapsed temple is silent.
@@ -171,12 +171,12 @@ int main(int argc,char** argv){
             CHECK(flood.admit(id,99,80000));
         }
         CHECK(cueFor("npc_ede_flyaway.ogg",0,0)>=0);
-        CHECK(cueFor("fx_explosion_nuke_small_2d.wav",0x1881,0)>=0);
-        CHECK(cueFor("qst_missilelaunch_explode_pt1.wav",0x840,0)>=0);
-        CHECK(cueFor("qst_dividerumble.wav",0x1800,0)>=0);
-        CHECK(cueFor("qst_dividerumble.wav",0x1810,0)<0);
-        CHECK(cueFor("obj_bombcollar_deathbeep.wav",0x1004,0)>=0);
-        CHECK(cueFor("obj_bombcollar_deathbeep.wav",0x1014,0)<0);
+        CHECK(cueFor("fx_explosion_nuke_small_2d.wav",0x1121,0)>=0);
+        CHECK(cueFor("qst_missilelaunch_explode_pt1.wav",0x122,0)>=0);
+        CHECK(cueFor("qst_dividerumble.wav",0x1122,0)>=0);
+        CHECK(cueFor("qst_dividerumble.wav",0x1132,0)<0);
+        CHECK(cueFor("obj_bombcollar_deathbeep.wav",0x1121,0)>=0);
+        CHECK(cueFor("obj_bombcollar_deathbeep.wav",0x1131,0)<0);
         StoryLimit guard{};
         CHECK(guard.admit(extraBase+5,7,0));
         CHECK(!guard.admit(extraBase+6,8,50));
@@ -674,7 +674,7 @@ int main(int argc,char** argv){
         HapticFrame frame{};frame.enabled=true;
         // Rotor starts are now single actions. Use an actual repeating weapon for the wrap test.
         CHECK(oneShot::boundedLoop(demos[0]));
-        CHECK(cueFor("obj_vertibird_blades_a_lp.wav",0x1810,0x20000)==demos[0]);
+        CHECK(cueFor("obj_vertibird_blades_a_lp.wav",0x1132,0x20000)==demos[0]);
         CHECK(!oneShot::live(cueFor("wpn_teleporter_lp.wav",0,0),0));
         CHECK(!oneShot::live(cueFor("obj_medarm_saw.wav",0,0),0));
         int repeatID=cueFor("fx/wpn/minigun/wpn_minigun_spin_lpm.wav",0,0);
@@ -795,6 +795,16 @@ int main(int argc,char** argv){
                 for(auto no:{"fx/drs/containers/drs_footlockermetal_open.wav","fx/obj/switch/obj_switch_button_b.wav",
                     "fx/weaponfoleyis/4/in/pistoladsup 1.wav","fx/ui/repairweapon/ui_repairweapon_01.wav","fx/ui/pipboy/ui_pipboy_tab.wav","fx/ui/items/generic/up/ui_items_generic_up_01.wav","fx/ui/ui_levelup.wav","fx/ui/vats/ui_vats_selecttarget.wav"}){
                     CHECK(claimOf(no).what==Touching::None);for(unsigned f:{1u,2u,0x40001u})CHECK(!listen(no,60,{true,true,true},f).used);
+                }
+                // Scenes placed in the world carry the flag 2 while they play. They must not be mistaken for something else.
+                for(auto stage:{"fx/obj/vertibird/blades/obj_vertibird_blades_a_lp.wav","fx/fx/explosion/nuke/small/fx_explosion_nuke_small_3d.wav","fx/amb/thethorn/gate/amb_thethorn_gate_01.ogg","fx/qst/missilelaunch/qst_missilelaunch_explode_pt1.wav",
+                    "fx/qst/qst_rockslide.wav","fx/obj/forcefield/obj_forcefield_deactivate.wav","fx/amb/~uniques/thefort_thunder/amb_thefort_thunder_01.wav"}){
+                    const bool rotor=strstr(stage,"blades")!=nullptr;const auto seen=listen(stage,200,{},rotor?0x132u:0x122u);CHECK(seen.used==1&&seen.items[0].id>=0&&!seen.items[0].touch);
+                }
+                CHECK(!listen("fx/amb/~uniques/thestrip_gate/alarm/amb_thestripgate_alarm_01.wav",200,{},0x122).used&&!listen("fx/fx/neon/sfx_neonsign_pt1.wav",200,{},0x122).used);
+                {   // The verdict is remembered per sound, but never carried over to another one.
+                    Playing one{},two{};one.key=two.key=150;one.volume=two.volume=1;one.flags=two.flags=2;strcpy_s(one.path,"fx/drs/vault/drs_vaultvertical_01_open.wav");strcpy_s(two.path,"fx/wpn/pistol44magnum/fire_3d/wpn_44revolv_fire_3d_01.wav");
+                    for(int turn=0;turn<3;turn++){CHECK(judge(one,100,true).decision==Decision::World);CHECK(judge(two,100,true).decision==Decision::Actor);one.state^=0x20;CHECK(judge(one,20,true).decision==Decision::Distant);CHECK(judge(one,100,false).id>=0);}
                 }
                 // Weapon parts from animation packs nobody has listed: mine are felt, a neighbour's are not.
                 for(auto part:{"fx/newpack/m1911/sliderelease.wav","fx/newpack/leverdown2.wav","fx/newpack/ak/magout.wav","fx/newpack/shotgun/shellin (3).wav","fx/newpack/rifle/drum_in.wav","fx/newpack/lmg_cover_open.wav"}){
